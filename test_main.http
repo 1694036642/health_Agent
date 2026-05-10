@@ -1,0 +1,28 @@
+### List conversations
+GET http://127.0.0.1:8000/api/conversations
+Accept: application/json
+
+### Create a new conversation
+POST http://127.0.0.1:8000/api/conversations
+Content-Type: application/json
+
+{"title": "My Chat"}
+
+### Get a specific conversation
+GET http://127.0.0.1:8000/api/conversations/CONVERSATION_ID
+Accept: application/json
+
+### Delete a conversation
+DELETE http://127.0.0.1:8000/api/conversations/CONVERSATION_ID
+
+### Send a chat message (SSE streaming)
+POST http://127.0.0.1:8000/api/chat
+Content-Type: application/json
+
+{
+  "conversation_id": "CONVERSATION_ID",
+  "message": "What is 2+2?"
+}
+
+### Root - frontend
+GET http://127.0.0.1:8000/

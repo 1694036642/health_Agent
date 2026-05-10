@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>知识库 - AI Chat</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #1a1a1a;
+    --surface: #222222;
+    --border: #2e2e2e;
+    --hover: #2a2a2a;
+    --text: #e5e5e5;
+    --text-muted: #888888;
+    --primary: #10a37f;
+    --primary-hover: #0d8c6d;
+    --radius: 8px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  html, body { height: 100%; font-family: var(--font); background: var(--bg); color: var(--text); }
+  body { display: flex; flex-direction: column; }
+
+  .header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 24px; border-bottom: 1px solid var(--border); background: var(--surface);
+  }
+  .header-left { display: flex; align-items: center; gap: 12px; }
+  .header-left a { color: var(--text-muted); text-decoration: none; font-size: 13px; }
+  .header-left a:hover { color: var(--text); }
+  .header h1 { font-size: 18px; }
+  .badge {
+    font-size: 11px; padding: 2px 8px; border-radius: 8px;
+    background: var(--primary); color: white;
+  }
+
+  .container {
+    flex: 1; max-width: 960px; width: 100%; margin: 0 auto;
+    display: flex; flex-direction: column; padding: 20px 24px 0;
+  }
+
+  /* Stats bar */
+  .stats-bar {
+    display: flex; gap: 16px; margin-bottom: 16px; font-size: 13px; color: var(--text-muted);
+  }
+  .stats-bar span { display: flex; align-items: center; gap: 4px; }
+
+  /* Input */
+  .input-row {
+    display: flex; gap: 8px; margin-bottom: 20px;
+  }
+  #query-input {
+    flex: 1; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); color: var(--text); font-size: 14px; outline: none;
+  }
+  #query-input:focus { border-color: var(--primary); }
+  #search-btn {
+    padding: 12px 24px; background: var(--primary); color: white; border: none;
+    border-radius: var(--radius); cursor: pointer; font-size: 14px;
+    transition: background .15s;
+  }
+  #search-btn:hover { background: var(--primary-hover); }
+  #search-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+  /* Split view */
+  #result-area {
+    flex: 1; display: flex; gap: 16px; min-height: 0;
+  }
+
+  /* Context panel */
+  #context-panel {
+    width: 300px; min-width: 300px; overflow-y: auto;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 12px; display: none; flex-direction: column;
+  }
+  #context-panel.show { display: flex; }
+  #context-panel-title { font-size: 12px; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing: .5px; }
+  .context-item {
+    font-size: 12px; padding: 8px; border-radius: 4px; background: var(--bg);
+    margin-bottom: 6px; border-left: 3px solid var(--primary); line-height: 1.5;
+  }
+  .context-item .ctx-label { font-weight: 600; color: var(--primary); font-size: 11px; }
+  .context-item .ctx-text { color: var(--text-muted); margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+
+  /* Answer panel */
+  #answer-panel {
+    flex: 1; overflow-y: auto;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 24px; display: none;
+  }
+  #answer-panel.show { display: block; }
+  #answer-panel:empty::after {
+    content: ""; display: none;
+  }
+  .answer-content { font-size: 15px; line-height: 1.8; }
+  .answer-content p { margin-bottom: 12px; }
+  .answer-content .placeholder {
+    color: var(--text-muted); font-size: 14px; text-align: center; padding: 40px 0;
+  }
+  .typing-cursor {
+    display: inline-block; width: 8px; height: 16px;
+    background: var(--text); animation: blink 1s step-end infinite;
+    vertical-align: text-bottom; margin-left: 2px;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+  .error-msg { color: #ef4444; padding: 12px; }
+  .loading-spinner { display: flex; align-items: center; justify-content: center; padding: 40px; gap: 8px; color: var(--text-muted); }
+
+  /* Welcome */
+  .welcome {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    height: 100%; color: var(--text-muted); gap: 8px;
+  }
+  .welcome h2 { font-size: 22px; font-weight: 400; }
+  .welcome p { font-size: 14px; }
+
+  /* Toast */
+  .toast {
+    position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+    background: #ef4444; color: white; padding: 10px 20px; border-radius: var(--radius);
+    font-size: 14px; z-index: 999; opacity: 0; transition: opacity .3s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  @media (max-width: 768px) {
+    #result-area { flex-direction: column; }
+    #context-panel { width: 100%; min-width: 0; max-height: 200px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="toast" class="toast"></div>
+
+<div class="header">
+  <div class="header-left">
+    <a href="/">← 返回对话</a>
+    <h1>医疗知识库</h1>
+    <span class="badge">RAG</span>
+  </div>
+  <div style="font-size:13px;color:var(--text-muted)" id="user-label"></div>
+</div>
+
+<div class="container">
+  <div class="stats-bar" id="stats-bar">
+    <span>📊 <span id="kb-status">加载中...</span></span>
+  </div>
+
+  <div class="input-row">
+    <input type="text" id="query-input" placeholder="输入医疗问题，如：高血压怎么治疗？武汉有哪些三甲医院？CT检查多少钱？" autofocus>
+    <button id="search-btn" onclick="search()">查询</button>
+  </div>
+
+  <div id="result-area">
+    <div id="context-panel">
+      <div id="context-panel-title">检索到的知识片段</div>
+      <div id="context-list"></div>
+    </div>
+    <div id="answer-panel">
+      <div class="welcome" id="welcome-msg">
+        <h2>🔍 输入问题开始查询</h2>
+        <p>系统将检索知识库并生成回答</p>
+      </div>
+      <div class="answer-content" id="answer-content" style="display:none"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const token = localStorage.getItem('token');
+if (!token) window.location.href = '/login';
+
+function getHeaders() {
+  return {
+    'Content-Type': 'application/json',
+    'Authorization': `Bearer ${token}`,
+  };
+}
+
+const userData = JSON.parse(localStorage.getItem('user') || '{}');
+document.getElementById('user-label').textContent = userData.display_name || userData.username || '';
+
+// Load KB stats
+fetch('/api/rag/stats', { headers: getHeaders() })
+  .then(r => r.json())
+  .then(data => {
+    const el = document.getElementById('kb-status');
+    if (data.ready) {
+      el.textContent = `就绪 | ${data.vectors.toLocaleString()} 个向量索引`;
+    } else {
+      el.textContent = '加载中... (首次需构建索引，请稍等)';
+    }
+  })
+  .catch(() => { document.getElementById('kb-status').textContent = '加载失败'; });
+
+// Auto focus
+document.getElementById('query-input').focus();
+
+// Enter to search
+document.getElementById('query-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') search();
+});
+
+async function search() {
+  const query = document.getElementById('query-input').value.trim();
+  if (!query) return;
+
+  const btn = document.getElementById('search-btn');
+  btn.disabled = true;
+  btn.textContent = '查询中...';
+
+  // Reset panels
+  document.getElementById('welcome-msg').style.display = 'none';
+  const answerEl = document.getElementById('answer-content');
+  answerEl.style.display = 'block';
+  answerEl.innerHTML = '<div class="loading-spinner">检索知识库中...</div>';
+  document.getElementById('context-panel').classList.remove('show');
+  document.getElementById('context-list').innerHTML = '';
+
+  try {
+    const response = await fetch('/api/rag/query', {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify({ query, k: 5 }),
+    });
+
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      answerEl.innerHTML = `<div class="error-msg">错误: ${err.detail || response.status}</div>`;
+      btn.disabled = false; btn.textContent = '查询';
+      return;
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let answerText = '';
+    let contextDisplayed = false;
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+
+      for (const line of lines) {
+        const t = line.trim();
+        if (!t.startsWith('data: ')) continue;
+
+        try {
+          const data = JSON.parse(t.slice(6));
+
+          switch (data.type) {
+            case 'context':
+              if (!contextDisplayed) {
+                renderContext(data.content);
+                document.getElementById('context-panel').classList.add('show');
+                contextDisplayed = true;
+                answerEl.innerHTML = '';
+              }
+              break;
+            case 'token':
+              answerText += data.content;
+              answerEl.innerHTML = marked.parse(answerText) + '<span class="typing-cursor"></span>';
+              answerEl.scrollTop = answerEl.scrollHeight;
+              break;
+            case 'error':
+              answerEl.innerHTML += `<div class="error-msg">${data.content}</div>`;
+              break;
+            case 'done':
+              answerEl.innerHTML = marked.parse(answerText);
+              break;
+          }
+        } catch (e) {}
+      }
+    }
+  } catch (e) {
+    answerEl.innerHTML = `<div class="error-msg">连接错误: ${e.message}</div>`;
+  }
+
+  btn.disabled = false;
+  btn.textContent = '查询';
+}
+
+function renderContext(contextText) {
+  const list = document.getElementById('context-list');
+  list.innerHTML = '';
+
+  // Split by "──" separators
+  const sections = contextText.split(/─{2,}/).filter(s => s.trim());
+  for (const section of sections) {
+    const lines = section.trim().split('\n').filter(l => l.trim());
+    if (lines.length === 0) continue;
+
+    // First line is the header like "医疗问答 1"
+    const header = lines[0].trim();
+
+    // Determine type label
+    let label = '参考';
+    if (header.includes('医疗问答')) label = '💬 问诊';
+    else if (header.includes('医疗机构')) label = '🏥 医院';
+    else if (header.includes('价格')) label = '💰 价格';
+
+    // Content is the rest
+    const text = lines.slice(1).join('\n').trim();
+
+    const div = document.createElement('div');
+    div.className = 'context-item';
+    div.innerHTML = `<div class="ctx-label">${label}</div><div class="ctx-text">${escapeHtml(text)}</div>`;
+    list.appendChild(div);
+  }
+}
+
+function escapeHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/15.0.4/marked.min.js"></script>
+</body>
+</html>

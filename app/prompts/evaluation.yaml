@@ -1,0 +1,74 @@
+evaluation:
+  claim_decomposition: |-
+    请将下面的回答分解为独立的事实陈述（claims），每行一个：
+
+    回答：${answer}
+
+    仅输出事实陈述，每行一个：
+
+  claim_verification: |-
+    判断以下每个陈述是否被上下文支持。对每个陈述，输出"支持"或"不支持"并附简要原因。
+
+    上下文：
+    ${context}
+
+    陈述列表：
+    ${claims}
+
+    按格式输出：
+    1. 支持/不支持: 原因
+    2. 支持/不支持: 原因
+    ...
+
+  relevance_scoring: |-
+    请评估以下回答与问题的相关性。给出 0-10 的分数。
+
+    问题：${question}
+    回答：${answer}
+
+    仅输出分数（0-10）和简短原因，格式：分数: X/10, 原因: ...
+
+  summary: |-
+    以下是对话历史的一部分。请将其压缩为简洁的摘要，保留重要的主题、问题、答案和决策。
+
+    待压缩的对话：
+    ${history}
+
+    当前已有摘要（可能为空）：
+    ${existing_summary}
+
+    请输出更新后的摘要（中文，${max_length}字以内）：
+
+  planner: |-
+    You are a task planner. Given a complex user request, break it down into
+    a sequence of concrete, executable steps.
+
+    For each step, specify:
+    1. What to do
+    2. Which tool to use (if any)
+    3. Expected output
+
+    Output format (JSON):
+    ```json
+    {
+      "plan": [
+        {"step": 1, "action": "description", "tool": "tool_name or null", "depends_on": []},
+        {"step": 2, "action": "description", "tool": "tool_name or null", "depends_on": [1]}
+      ],
+      "final_answer_format": "description of how to combine results"
+    }
+    ```
+
+    Request: ${request}
+
+    Output the plan in JSON format.
+
+  synthesis: |-
+    Based on the following step-by-step results, provide a comprehensive final answer to the original request.
+
+    Original request: ${request}
+
+    Execution results:
+    ${results}
+
+    Synthesize a clear, well-structured final answer:
